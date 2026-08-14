@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sealine Messaging App</title>
+<style>
+:root{--text:#f7fbff;--muted:#9db0c8;--green:#50e7aa;--blue:#68b5ff}
+*{box-sizing:border-box}
+body{
+margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;
+font-family:Inter,system-ui,sans-serif;color:var(--text);
+background:radial-gradient(circle at 50% 8%,rgba(77,110,255,.28),transparent 33%),linear-gradient(145deg,#030711,#081727)
+}
+.card{
+width:min(420px,100%);padding:30px;border-radius:30px;text-align:center;
+background:linear-gradient(145deg,rgba(255,255,255,.09),rgba(255,255,255,.025));
+border:1px solid rgba(220,240,255,.20);
+box-shadow:0 35px 90px #0009,inset 0 1px #fff2;
+backdrop-filter:blur(30px)
+}
+.brand{font-weight:700;font-size:20px;margin-bottom:25px}
+.icon{
+width:74px;height:74px;border-radius:50%;margin:0 auto 18px;
+display:grid;place-items:center;font-size:30px;
+background:rgba(90,142,255,.12);border:1px solid rgba(104,181,255,.35);
+box-shadow:0 0 35px rgba(86,163,255,.20)
+}
+.success{color:var(--green);background:rgba(80,231,170,.10);border-color:rgba(80,231,170,.40)}
+h1{font-size:25px;margin:0 0 9px}
+p{color:var(--muted);font-size:13px;line-height:1.6}
+.account{
+margin:20px 0;padding:15px;text-align:left;border-radius:16px;
+background:rgba(255,255,255,.045);border:1px solid rgba(220,240,255,.12)
+}
+.account small{display:block;color:#7f93ac;font-size:9px}
+.account b{display:block;margin-top:5px;font-size:14px}
+button{
+width:100%;border:0;border-radius:15px;padding:14px;color:white;font-weight:700;
+background:linear-gradient(100deg,#4e85ff,#714fff);
+box-shadow:0 14px 30px rgba(80,100,255,.25);cursor:pointer
+}
+button:disabled{opacity:.6}
+.spinner{
+width:34px;height:34px;border:3px solid rgba(255,255,255,.18);
+border-top-color:#68b5ff;border-radius:50%;margin:auto;
+animation:spin .8s linear infinite
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hidden{display:none}
+.security{margin-top:20px;color:#70849e;font-size:9px}
+</style>
+</head>
+<body>
+<main class="card">
+<div class="brand">Sealine Messaging App</div>
+
+<section id="confirm">
+<div class="icon">↗</div>
+<h1>Link this account?</h1>
+<p>Confirm on your authenticated phone to link this device to the account.</p>
+<div class="account">
+<small>ACCOUNT</small>
+<b id="name">Loading…</b>
+<span id="email" style="color:#8ea2bb;font-size:11px"></span>
+</div>
+<button id="link">Link this account</button>
+</section>
+
+<section id="linking" class="hidden">
+<div class="icon"><div class="spinner"></div></div>
+<h1>Linking account…</h1>
+<p>Your account is being securely linked.</p>
+</section>
+
+<section id="success" class="hidden">
+<div class="icon success">✓</div>
+<h1>Account linked</h1>
+<p>This phone is now linked to your Sealine Messaging App account.</p>
+</section>
+
+<section id="error" class="hidden">
+<div class="icon">!</div>
+<h1>QR expired</h1>
+<p id="errorText">This QR is no longer valid. Scan the newest QR shown on the Web.</p>
+</section>
+
+<div class="security">Secure one-time link · The phone never displays a code to scan</div>
+</main>
+
+<script>
+const token=location.pathname.split("/").pop();
+const $=id=>document.getElementById(id);
+
+function show(id){
+  ["confirm","linking","success","error"].forEach(x=>{
+    $(x).classList.toggle("hidden",x!==id);
+  });
+}
+
+async function load(){
+  try{
+    const r=await fetch("/api/link/"+encodeURIComponent(token),{cache:"no-store"});
+    const data=await r.json();
+
+    if(!r.ok) throw new Error(data.error||"This QR is no longer valid.");
+
+    $("name").textContent=data.accountName;
+    $("email").textContent=data.accountHint;
+  }catch(error){
+    $("errorText").textContent=error.message;
+    show("error");
+  }
+}
+
+$("link").onclick=async()=>{
+  $("link").disabled=true;
+  show("linking");
+
+  try{
+    const r=await fetch(
+      "/api/link/"+encodeURIComponent(token)+"/confirm",
+      {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({authenticated:true})
+      }
+    );
+
+    const data=await r.json();
+
+    if(!r.ok) throw new Error(data.error||"Unable to link account.");
+
+    setTimeout(()=>show("success"),1200);
+  }catch(error){
+    $("errorText").textContent=error.message;
+    show("error");
+  }
+};
+
+load();
+</script>
+</body>
+</html>
